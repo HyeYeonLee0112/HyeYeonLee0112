@@ -28,7 +28,6 @@ jobs:
           path: |
             dist/isocat.svg
             dist/isocat-light.svg
-            README.md
           if-no-files-found: error
           retention-days: 1
 
@@ -40,9 +39,12 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: city
+          path: dist
       - name: Publish the validated city and its image URLs
         run: |
           for file in dist/isocat.svg dist/isocat-light.svg; do
@@ -51,7 +53,19 @@ jobs:
           done
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add README.md dist/isocat.svg dist/isocat-light.svg
-          git diff --cached --quiet && exit 0
-          git commit -m 'Refresh contribution city'
+          git add dist/isocat.svg dist/isocat-light.svg
+          if ! git diff --cached --quiet; then
+            git commit -m 'Refresh contribution city'
+          fi
+
+          # Pin the image to the commit that contains it so a branch cache cannot serve the old SVG.
+          image_commit=$(git log -1 --format=%H -- dist/isocat.svg dist/isocat-light.svg)
+          test -n "$image_commit"
+          sed -i -E "s#(raw\.githubusercontent\.com/HyeYeonLee0112/HyeYeonLee0112/)(main|[0-9a-f]{40})(/dist/isocat(-light)?\.svg)(\?v=[0-9a-f]+)?#\1${image_commit}\3#g" README.md
+          grep -q "/${image_commit}/dist/isocat.svg" README.md
+          grep -q "/${image_commit}/dist/isocat-light.svg" README.md
+          git add README.md
+          if ! git diff --cached --quiet; then
+            git commit -m 'Point profile README to the updated city'
+          fi
           git push

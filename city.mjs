@@ -1,6 +1,5 @@
 // Isometric calendar geometry adapted from https://github.com/knowprasad/YourTomo.
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const pearl = [
@@ -539,9 +538,11 @@ const profile = 'HyeYeonLee0112';
 
 async function fetchCalendar() {
   // Read the public profile calendar and verify its displayed total.
-  const response = await fetch('https://github.com/users/' + profile + '/contributions', {
+  const url = new URL('https://github.com/users/' + profile + '/contributions');
+  url.searchParams.set('_', String(Date.now()));
+  const response = await fetch(url, {
     cache: 'no-store',
-    headers: { 'Accept-Language': 'en-US' },
+    headers: { 'Accept-Language': 'en-US', 'Cache-Control': 'no-cache' },
     signal: AbortSignal.timeout(20_000),
   });
   assert(response.ok, 'GitHub contributions request failed: ' + response.status);
@@ -642,13 +643,7 @@ ${hamster(peaks)}
 const calendar = await fetchCalendar();
 const dark = render(calendar, false);
 const light = render(calendar, true);
-const version = createHash('sha256').update(dark).update(light).digest('hex').slice(0, 16);
-const readme = readFileSync('README.md', 'utf8');
-const imageUrls = /(\/dist\/isocat(?:-light)?\.svg)(?:\?v=[a-f0-9]+)?(?=")/g;
-assert.equal([...readme.matchAll(imageUrls)].length, 2, 'Expected two city image URLs in README');
-
 mkdirSync('dist', { recursive: true });
 writeFileSync('dist/isocat.svg', dark);
 writeFileSync('dist/isocat-light.svg', light);
-writeFileSync('README.md', readme.replace(imageUrls, '$1?v=' + version));
-console.log('Rendered ' + calendar.total + ' contributions through ' + calendar.latestDate + ' (' + version + ')');
+console.log('Rendered ' + calendar.total + ' contributions through ' + calendar.latestDate);
